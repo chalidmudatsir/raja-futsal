@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // GANTI dengan email Google milikmu. Hanya email ini yang bisa mengatur toko dan menambah coin.
+    function admin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['EMAIL_ADMIN@gmail.com'];
+    }
+    function pemilik(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function doc(kol, id) {
+      return /databases/$(database)/documents/$(kol)/$(id);
+    }
+
+    // Data pemain: karir, poin, barang, level. Hanya pemilik akun.
+    match /users/{uid} {
+      allow read, delete: if pemilik(uid);
+      allow create, update: if pemilik(uid)
+        && request.resource.data.keys().hasOnly(['v', 'u', 'j', 'del'])
+        && request.resource.data.v == 2
+        && request.resource.data.u is number
+        && (!('j' in request.resource.data) || (request.resource.data.j is string && request.resource.data.j.size() < 200000));
+    }
+
+    // Katalog toko dan daftar GM (toko/gm): semua orang melihat, hanya admin yang mengubah.
+    match /toko/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+
+    // Saldo coin. Pemain hanya bisa menguranginya, dan hanya bersama catatan pembelian yang harganya cocok.
+    match /dompet/{uid} {
+      allow read: if pemilik(uid) || admin();
+      allow create, delete: if admin();
+      allow update: if admin() || (pemilik(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c', 'l'])
+        && request.resource.data.c is int
+        && request.resource.data.c >= 0
+        && request.resource.data.c < resource.data.c
+        && request.resource.data.l is string
+        && !exists(doc('pembelian', request.resource.data.l))
+        && getAfter(doc('pembelian', request.resource.data.l)).data.uid == uid
+        && getAfter(doc('pembelian', request.resource.data.l)).data.c == resource.data.c - request.resource.data.c);
+    }
+
+    // Catatan pembelian dengan coin. Harga dibandingkan dengan katalog di server.
+    match /pembelian/{id} {
+      allow read: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'item', 'c'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.c is int
+        && request.resource.data.c > 0
+        && get(doc('toko', 'katalog')).data.harga[request.resource.data.item] == request.resource.data.c
+        && getAfter(doc('dompet', request.auth.uid)).data.l == id
+        && get(doc('dompet', request.auth.uid)).data.c - getAfter(doc('dompet', request.auth.uid)).data.c == request.resource.data.c;
+      allow update, delete: if false;
+    }
+
+    // Permintaan top up, satu per pemain. Pemain tidak bisa menyetujui permintaannya sendiri.
+    match /minta/{uid} {
+      allow read: if pemilik(uid) || admin();
+      allow create: if pemilik(uid) && permintaanSah();
+      allow update: if admin() || (pemilik(uid) && resource.data.s != 'tunggu' && permintaanSah());
+      allow delete: if admin();
+      function permintaanSah() {
+        return request.resource.data.s == 'tunggu'
+          && request.resource.data.keys().hasOnly(['id', 'nm', 'pk', 'c', 'h', 's', 't'])
+          && request.resource.data.id is string && request.resource.data.id.size() <= 12
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 40;
+      }
+    }
+
+    // Papan peringkat ranked per musim (bulan). Bintang tidak bisa melonjak: paling banyak +1 ditambah 1 per menit sejak laga terakhir.
+    match /peringkat/{musim}/p/{uid} {
+      allow read: if request.auth != null;
+      allow create: if pemilik(uid) && musim.matches('^[0-9]{4}-[0-9]{2}$') && peringkatSah()
+        && request.resource.data.b <= 30;
+      allow update: if pemilik(uid) && peringkatSah()
+        && request.resource.data.b <= resource.data.b + 1 + (request.time - resource.data.t).seconds() / 60;
+      allow delete: if admin();
+      function peringkatSah() {
+        return request.resource.data.keys().hasOnly(['b', 'w', 'l', 'nm', 'tm', 't'])
+          && request.resource.data.b is int && request.resource.data.b >= 0
+          && request.resource.data.w is int && request.resource.data.l is int
+          && request.resource.data.nm is string && request.resource.data.nm.size() <= 40
+          && request.resource.data.tm is string && request.resource.data.tm.size() <= 14
+          && request.resource.data.t == request.time;
+      }
+    }
+
+    // Antrean ranked: hanya untuk saling menemukan, terhapus setelah bertemu.
+    match /antre/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if pemilik(uid)
+        && request.resource.data.keys().hasOnly(['c', 'b', 'ajak', 'k', 'tr', 't'])
+        && request.resource.data.k is string && request.resource.data.k.size() <= 4;
+      allow delete: if pemilik(uid) || admin();
+    }
+
+    // Ruang mabar: hanya dipakai untuk mempertemukan dua pemain. Isi laga dikirim langsung antar-HP.
+    match /rooms/{kode} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && kode.matches('^[A-Z]{4}$')
+        && request.resource.data.keys().hasOnly(['o', 'a', 'u'])
+        && request.resource.data.u == request.auth.uid
+        && request.resource.data.o.size() < 20000;
+      allow update: if request.auth != null && resource.data.a == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['a', 'g'])
+        && request.resource.data.g == request.auth.uid
+        && request.resource.data.a is string && request.resource.data.a.size() < 20000;
+      allow delete: if request.auth != null && resource.data.u == request.auth.uid;
+    }
+  }
+}
