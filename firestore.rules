@@ -6,7 +6,7 @@ service cloud.firestore {
     function admin() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email in ['EMAIL_ADMIN@gmail.com'];
+        && request.auth.token.email in ['mchalidmudatsir@gmail.com'];
     }
     function pemilik(uid) {
       return request.auth != null && request.auth.uid == uid;

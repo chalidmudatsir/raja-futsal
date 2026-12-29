@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Raja Futsal",
+  "short_name": "Raja Futsal",
+  "description": "Game futsal 3D: ranked, karir, turnamen, dan mabar.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#071038",
+  "theme_color": "#071038",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

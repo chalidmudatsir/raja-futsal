@@ -7,6 +7,8 @@ Game futsal 3D di browser dengan lobi, karir, ranked, turnamen, latihan, dan mab
 | `index.html` | Seluruh game |
 | `firebase-config.js` | Konfigurasi Firebase dan email admin |
 | `firestore.rules` | Aturan keamanan database |
+| `manifest.json`, `sw.js` | Membuat game bisa dipasang sebagai aplikasi (PWA) |
+| `icon-*.png`, `apple-touch-icon.png` | Ikon aplikasi |
 | `.nojekyll` | Supaya GitHub Pages menyajikan file apa adanya |
 
 ## 1. Unggah ke GitHub
@@ -28,7 +30,7 @@ Di tahap ini game sudah bisa dimainkan, dan karir tersimpan di perangkat masing-
 6. **Project settings > Your apps > Web (`</>`)**: daftarkan aplikasi, lalu salin nilai `firebaseConfig`.
 7. Tempel nilai itu ke `firebase-config.js` di GitHub, isi `ADMIN_EMAILS` dengan email yang sama, lalu commit.
 
-Muat ulang game, buka **Karir**, dan tombol **Masuk dengan Google** akan muncul.
+Muat ulang game. Setelah **Ketuk untuk masuk**, tombol **Masuk dengan Google** muncul. Akun baru wajib mengisi nama tim sebelum masuk lobi.
 
 ## 3. Toko, coin, dan panel admin
 
@@ -77,3 +79,11 @@ Hasil laga dilaporkan oleh HP pemain. Aturan database membatasi kenaikan bintang
 
 - Data karir dihitung di perangkat pemain, jadi pemain yang paham teknis bisa mengubah **poin** miliknya sendiri. Saldo **coin** dijaga aturan server. Karena itu, jangan jual barang yang nilainya penting dengan harga poin.
 - Sebelum membuat jual beli antarakun atau pembayaran uang sungguhan, perhitungannya harus dipindah ke server (misalnya Cloud Functions).
+
+## 6. Aplikasi di layar utama (PWA)
+
+- Menu **Install app** di lobi berisi pilihan Android dan iPhone.
+- **Android (Chrome):** jendela install muncul langsung.
+- **iPhone (Safari):** Apple tidak menyediakan install otomatis, jadi game menampilkan panduan tiga langkah lewat menu Bagikan.
+- Setelah `index.html` diganti di GitHub, aplikasi yang sudah terpasang ikut memakai versi baru saat dibuka dengan internet.
+- Semua file di atas harus berada di folder yang sama dengan `index.html`.
